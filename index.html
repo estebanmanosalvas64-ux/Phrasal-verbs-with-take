@@ -1,0 +1,555 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Take Practice</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one centred column. Mode switch, a stats strip, one question card with its feedback, then a results review at the end of each round. */
+:root {
+  --bg: #F1F5F8;
+  --surface: #FFFFFF;
+  --fg: #14202B;
+  --muted: #566878;
+  --line: #D3DDE5;
+  --accent: #0A6A87;
+  --accent-fg: #FFFFFF;
+  --mark-bg: #D6EDF5;
+  --warn: #9A4708;
+  --warn-bg: #FCEBD7;
+  --good: #1B7A4E;
+  --good-bg: #DDF2E7;
+  --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E161D;
+    --surface: #17222C;
+    --fg: #E6EEF4;
+    --muted: #94A6B6;
+    --line: #2B3C49;
+    --accent: #52BAD8;
+    --accent-fg: #06222B;
+    --mark-bg: #1A4352;
+    --warn: #F2A862;
+    --warn-bg: #3A2A15;
+    --good: #5CCB92;
+    --good-bg: #12301F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E161D;
+  --surface: #17222C;
+  --fg: #E6EEF4;
+  --muted: #94A6B6;
+  --line: #2B3C49;
+  --accent: #52BAD8;
+  --accent-fg: #06222B;
+  --mark-bg: #1A4352;
+  --warn: #F2A862;
+  --warn-bg: #3A2A15;
+  --good: #5CCB92;
+  --good-bg: #12301F;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 16px/1.5 var(--font-body);
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app { max-width: 600px; margin: 0 auto; display: grid; gap: 18px; }
+h1 { margin: 0; font: 700 1.75rem/1.1 var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
+h2 { margin: 0; font: 700 1.25rem/1.2 var(--font-display); }
+.sub { margin: 6px 0 0; color: var(--muted); font-size: 0.9375rem; max-width: 65ch; }
+.label { display: block; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.fine { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+
+.seg { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 3px; background: var(--surface); }
+.seg button { border: 0; background: transparent; color: var(--muted); padding: 8px 14px; border-radius: 8px; font: 600 0.875rem var(--font-body); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+
+.stats { display: grid; gap: 10px; }
+.stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.value { font: 700 1.375rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s ease; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 16px; }
+.instr { color: var(--muted); font-size: 0.9375rem; }
+.prompt { margin: 0; font: 600 1.375rem/1.45 var(--font-display); text-wrap: pretty; }
+.gap { display: inline-block; min-width: 4.5ch; border-bottom: 3px solid var(--accent); text-align: center; color: var(--accent); }
+.gap.ok { border-color: var(--good); color: var(--good); }
+.gap.no { border-color: var(--warn); color: var(--warn); }
+.hintline { margin: 0; display: inline-block; width: fit-content; background: var(--mark-bg); border-radius: 8px; padding: 3px 12px; font-size: 0.9375rem; font-weight: 600; }
+.bigverb { font: 700 clamp(2rem, 9vw, 2.75rem)/1.1 var(--font-display); }
+.bigverb span { color: var(--accent); }
+
+input[type="text"], textarea {
+  font: 500 1.0625rem/1.5 var(--font-body);
+  color: var(--fg);
+  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  width: 100%;
+  min-width: 0;
+}
+textarea { resize: vertical; min-height: 5.5rem; }
+input[type="text"]:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+input[readonly], textarea[readonly] { opacity: 0.75; }
+
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 440px) { .opts { grid-template-columns: 1fr; } }
+.opt { text-align: left; border: 2px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 12px; padding: 12px 14px; font: 600 1.0625rem var(--font-body); cursor: pointer; display: flex; gap: 10px; align-items: baseline; }
+.opt kbd { font: 600 0.75rem var(--font-body); color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; }
+.opt:hover:not([disabled]) { border-color: var(--accent); }
+.opt.correct { background: var(--good-bg); border-color: var(--good); color: var(--good); }
+.opt.wrong { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.opt[disabled] { cursor: default; }
+@media (hover: none) { .opt kbd { display: none; } }
+
+.feedback { border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; }
+.feedback.ok { background: var(--good-bg); color: var(--good); }
+.feedback.no { background: var(--warn-bg); color: var(--warn); }
+.feedback.info { background: var(--mark-bg); color: var(--fg); }
+.feedback b { font-weight: 700; }
+.feedback span { color: var(--fg); font-size: 0.9375rem; }
+
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.btn { min-height: 52px; border-radius: 14px; border: 1px solid transparent; font: 600 1rem var(--font-body); cursor: pointer; padding: 10px 14px; }
+.btn.go { background: var(--accent); color: var(--accent-fg); }
+.btn.plain { background: var(--surface); color: var(--fg); border-color: var(--line); }
+.btn.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.btn:focus-visible, .opt:focus-visible, .seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.big { font: 700 3rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.big small { font-size: 1rem; color: var(--muted); font-weight: 500; }
+.note { margin: 0; color: var(--muted); }
+.note.win { color: var(--good); font-weight: 600; }
+.review { list-style: none; margin: 0; padding: 0; display: grid; }
+.review li { border-top: 1px solid var(--line); padding: 12px 0; display: grid; gap: 4px; }
+.review li:first-child { border-top: 0; padding-top: 0; }
+.rline { margin: 0; font-size: 1.0625rem; }
+.rline mark { background: var(--mark-bg); color: inherit; padding: 0 3px; border-radius: 3px; font-weight: 600; }
+.rsub { margin: 0; font-size: 0.875rem; color: var(--muted); }
+.chip { display: inline-block; width: fit-content; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-radius: 99px; padding: 2px 10px; }
+.chip.ok { background: var(--good-bg); color: var(--good); }
+.chip.no { background: var(--warn-bg); color: var(--warn); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main class="app">
+  <header>
+    <h1>Take Practice</h1>
+    <p class="sub">Phrasal verbs with <i>take</i>, three ways. Each round is a new mix, and the ones you miss come back in the review.</p>
+  </header>
+
+  <div class="seg" role="group" aria-label="Practice mode">
+    <button type="button" id="m-type" aria-pressed="true">Type it</button>
+    <button type="button" id="m-choose" aria-pressed="false">Choose it</button>
+    <button type="button" id="m-write" aria-pressed="false">Use it</button>
+  </div>
+
+  <section class="stats" aria-label="Round status">
+    <div class="stat-row">
+      <div><span class="label">Question</span><span class="value" id="qnum">1 / 10</span></div>
+      <div><span class="label" id="scorelabel">Correct</span><span class="value" id="score">0</span></div>
+      <div><span class="label">Best</span><span class="value" id="best">&ndash;</span></div>
+    </div>
+    <div class="bar"><span id="barfill"></span></div>
+  </section>
+
+  <section class="panel" id="card">
+    <span class="instr" id="instr"></span>
+    <p class="prompt" id="prompt"></p>
+    <p class="hintline" id="hintline"></p>
+
+    <div id="typearea">
+      <label class="label" for="answer">Your answer</label>
+      <input type="text" id="answer" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    </div>
+    <div class="opts" id="opts" role="group" aria-label="Choose the correct phrasal verb"></div>
+    <div id="writearea">
+      <label class="label" for="sentence">Your sentence</label>
+      <textarea id="sentence" rows="3"></textarea>
+    </div>
+
+    <div class="feedback" id="feedback" hidden aria-live="polite"></div>
+    <div class="actions">
+      <button type="button" class="btn go" id="btn-check">Check</button>
+      <button type="button" class="btn go" id="btn-next" hidden>Next</button>
+    </div>
+  </section>
+
+  <section class="panel" id="summary" hidden aria-live="polite">
+    <h2 id="sumtitle">Round finished</h2>
+    <div class="big"><span id="sumscore">0</span> <small id="sumof"></small></div>
+    <p class="note" id="recordnote"></p>
+    <ul class="review" id="review"></ul>
+    <div class="actions">
+      <button type="button" class="btn warn" id="btn-retry" hidden>Retry the ones I missed</button>
+      <button type="button" class="btn go" id="btn-again">New round</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var ITEMS = [
+    { s: "She ___ pottery last winter and now she sells her bowls at the market.", h: "start a hobby", a: ["took up"], o: ["took up", "took off", "took out", "took after"], e: "take up = start doing a hobby, sport or job." },
+    { s: "The hospital is ___ ten new nurses next month.", h: "hiring", a: ["taking on"], o: ["taking on", "taking off", "taking out", "taking down"], e: "take on = employ someone." },
+    { s: "My dog ___ the new house immediately: he was running around on the first day.", h: "quickly started to like", a: ["took to"], o: ["took to", "took out", "took away", "took apart"], e: "take to = start to like someone or something, often quickly." },
+    { s: "Before the trip, we ___ travel insurance online.", h: "arranged to get a financial product", a: ["took out"], o: ["took out", "took up", "took apart", "took after"], e: "take out = arrange to get a loan, insurance or mortgage." },
+    { s: "Sales ___ after the advert went viral.", h: "suddenly became successful", a: ["took off"], o: ["took off", "took in", "took apart", "took after"], e: "take off = suddenly become successful. It also means a plane leaving the ground." },
+    { s: "I can't ___ any more work this week: my schedule is full.", h: "accept a responsibility", a: ["take on"], o: ["take on", "take after", "take down", "take apart"], e: "take on = accept a task or a responsibility." },
+    { s: "When the manager retired, her deputy ___ the department.", h: "got control of", a: ["took over"], o: ["took over", "took off", "took after", "took to"], e: "take over = gain control of something, or start doing what someone else did." },
+    { s: "You really ___ your father: you both hum when you cook.", h: "look or behave like", a: ["take after"], o: ["take after", "take out", "take down", "take apart"], e: "take after = look or behave like an older relative." },
+    { s: "I was wrong, and I ___ what I said yesterday.", h: "retract a statement", a: ["take back"], o: ["take back", "take after", "take apart", "take up"], e: "take back = say you did not mean what you said. It also means to return something to a shop." },
+    { s: "The lecturer spoke so fast that I couldn't ___ everything he said.", h: "understand and remember", a: ["take in"], o: ["take in", "take after", "take apart", "take over"], e: "take in = understand and remember information." },
+    { s: "He ___ the old engine to clean every part of it.", h: "separated into pieces", a: ["took apart"], o: ["took apart", "took after", "took on", "took to"], e: "take apart = separate something into its pieces." },
+    { s: "Could you ___ the address while I read it out?", h: "write it down", a: ["take down"], o: ["take down", "take after", "take to", "take over"], e: "take down = write something down." },
+    { s: "The waiter ___ our plates before we had finished.", h: "removed", a: ["took away"], o: ["took away", "took after", "took to", "took on"], e: "take away = remove something." },
+    { s: "Painting ___ most of my weekends, so I rarely see my friends.", h: "fills my time", a: ["takes up"], o: ["takes up", "takes after", "takes to", "takes apart"], e: "take up = fill or use an amount of time or space." },
+    { s: "I didn't ___ my new colleague at first, but now we are good friends.", h: "start to like", a: ["take to"], o: ["take to", "take apart", "take after", "take down"], e: "take to = start to like someone." },
+    { s: "Can you ___ the driving? I'm exhausted.", h: "do it instead of me", a: ["take over"], o: ["take over", "take after", "take apart", "take to"], e: "take over = start doing something that someone else was doing." }
+  ];
+  var VERBS = [
+    { p: "up", m: "start a hobby, sport or job", x: "I took up running last spring." },
+    { p: "on", m: "accept a task or a responsibility", x: "I can't take on any more projects this month." },
+    { p: "to", m: "start to like someone or something", x: "The kids took to their new school straight away." },
+    { p: "out", m: "arrange to get a loan or insurance", x: "They took out a mortgage to buy the flat." },
+    { p: "off", m: "suddenly become successful", x: "Her blog really took off last year." },
+    { p: "over", m: "gain control of something", x: "A larger company took over the café." },
+    { p: "after", m: "look or behave like a relative", x: "She takes after her mother: she is very organised." },
+    { p: "back", m: "retract a statement", x: "I take back what I said. I was wrong." },
+    { p: "in", m: "understand and remember information", x: "I couldn't take in all the information." },
+    { p: "apart", m: "separate something into pieces", x: "He took the radio apart to see how it worked." },
+    { p: "down", m: "write something down", x: "Could you take down my phone number?" },
+    { p: "away", m: "remove something", x: "Please take the plates away." }
+  ];
+  var FORMS = ["take", "takes", "took", "taken", "taking"];
+  var MODES = {
+    type: { n: 10, label: "Correct", instr: "Complete the sentence with a phrasal verb with take. Use the correct form of take and a particle." },
+    choose: { n: 10, label: "Correct", instr: "Choose the phrasal verb that completes the sentence." },
+    write: { n: 6, label: "Form OK", instr: "Write one true sentence about your own life with this phrasal verb. You can change the form of take." }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function norm(s) { return s.toLowerCase().replace(/[.,!?;:"]/g, " ").replace(/\s+/g, " ").trim(); }
+  function wordList(s) { return s.toLowerCase().replace(/[‘’]/g, "'").match(/[a-z']+/g) || []; }
+  function hasPhrasal(sentence, particle) {
+    var w = wordList(sentence);
+    for (var i = 0; i < w.length; i++) {
+      if (FORMS.indexOf(w[i]) > -1 && (w[i + 1] === particle || w[i + 2] === particle)) return true;
+    }
+    return false;
+  }
+  function typedHint(item, val) {
+    var n = norm(val).split(" ");
+    var ans = item.a[0].split(" ");
+    if (n[0] === ans[0] && n[1] !== ans[1]) return "The form of take is right, but the particle is different.";
+    if (n[1] === ans[1] && n[0] !== ans[0]) return "The particle is right. Check the form of take.";
+    return "";
+  }
+  function fill(item, answer) { return item.s.replace("___", answer); }
+
+  var mode = "type", isRetry = false;
+  var round = [], log = [], idx = 0, score = 0, answered = false;
+
+  function bestKey(m) { return "take-practice-best-" + m; }
+  function showBest() {
+    var b = store.get(bestKey(mode));
+    $("best").textContent = mode === "write" || b === null ? "–" : b + " / " + MODES[mode].n;
+  }
+
+  function buildRound(m) {
+    if (m === "write") return shuffle(VERBS.slice()).slice(0, MODES.write.n);
+    return shuffle(ITEMS.slice()).slice(0, MODES[m].n);
+  }
+
+  function setMode(m) {
+    mode = m;
+    ["type", "choose", "write"].forEach(function (k) {
+      $("m-" + k).setAttribute("aria-pressed", k === m ? "true" : "false");
+    });
+    startRound(buildRound(m), false);
+  }
+
+  function startRound(items, retry) {
+    isRetry = retry;
+    round = items;
+    log = [];
+    idx = 0;
+    score = 0;
+    $("summary").hidden = true;
+    $("card").hidden = false;
+    $("scorelabel").textContent = MODES[mode].label;
+    showBest();
+    showQuestion();
+  }
+
+  function renderGap(text, state) {
+    var p = $("prompt");
+    p.innerHTML = "";
+    var parts = text.split("___");
+    p.appendChild(document.createTextNode(parts[0]));
+    var g = document.createElement("span");
+    g.className = "gap" + (state ? " " + state.cls : "");
+    g.textContent = state ? state.text : "     ";
+    p.appendChild(g);
+    p.appendChild(document.createTextNode(parts[1] || ""));
+  }
+
+  function showQuestion() {
+    answered = false;
+    $("qnum").textContent = (idx + 1) + " / " + round.length;
+    $("score").textContent = score;
+    $("barfill").style.width = (idx / round.length * 100) + "%";
+    $("instr").textContent = MODES[mode].instr;
+    var fb = $("feedback");
+    fb.hidden = true;
+    fb.innerHTML = "";
+    $("btn-next").hidden = true;
+    $("btn-check").hidden = mode === "choose";
+    $("btn-check").disabled = false;
+    $("typearea").hidden = mode !== "type";
+    $("opts").hidden = mode !== "choose";
+    $("writearea").hidden = mode !== "write";
+    var it = round[idx];
+    if (mode === "write") {
+      $("prompt").innerHTML = "";
+      var big = document.createElement("span");
+      big.className = "bigverb";
+      big.innerHTML = "take <span></span>";
+      big.querySelector("span").textContent = it.p;
+      $("prompt").appendChild(big);
+      $("hintline").hidden = false;
+      $("hintline").textContent = "Meaning: " + it.m;
+      $("sentence").value = "";
+      $("sentence").readOnly = false;
+      $("sentence").focus();
+      return;
+    }
+    renderGap(it.s, null);
+    $("hintline").hidden = false;
+    $("hintline").textContent = "Meaning: " + it.h;
+    if (mode === "type") {
+      $("answer").value = "";
+      $("answer").readOnly = false;
+      $("answer").focus();
+    } else {
+      var opts = $("opts");
+      opts.innerHTML = "";
+      shuffle(it.o.slice()).forEach(function (o, i) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "opt";
+        b.setAttribute("data-value", o);
+        var k = document.createElement("kbd");
+        k.textContent = i + 1;
+        b.appendChild(k);
+        b.appendChild(document.createTextNode(o));
+        b.addEventListener("click", function () { pick(o); });
+        opts.appendChild(b);
+      });
+    }
+  }
+
+  function feedback(kind, title, detail) {
+    var fb = $("feedback");
+    fb.hidden = false;
+    fb.className = "feedback " + kind;
+    fb.innerHTML = "";
+    var b = document.createElement("b");
+    b.textContent = title;
+    fb.appendChild(b);
+    if (detail) {
+      var s = document.createElement("span");
+      s.textContent = detail;
+      fb.appendChild(s);
+    }
+  }
+
+  function afterAnswer() {
+    answered = true;
+    $("score").textContent = score;
+    $("btn-check").hidden = true;
+    $("btn-next").hidden = false;
+    $("btn-next").textContent = idx === round.length - 1 ? "See results" : "Next";
+    $("btn-next").focus();
+  }
+
+  function checkType() {
+    if (answered) return;
+    var val = $("answer").value;
+    if (!val.trim()) return;
+    var it = round[idx];
+    var ok = it.a.some(function (a) { return norm(a) === norm(val); });
+    if (ok) score++;
+    log.push({ item: it, given: val.trim(), ok: ok });
+    $("answer").readOnly = true;
+    renderGap(it.s, { cls: ok ? "ok" : "no", text: it.a[0] });
+    if (ok) feedback("ok", "Correct.", it.e);
+    else feedback("no", "Not quite. The answer is " + it.a[0] + ".", (typedHint(it, val) + " " + it.e).trim());
+    afterAnswer();
+  }
+
+  function pick(value) {
+    if (answered) return;
+    var it = round[idx];
+    var ok = value === it.a[0];
+    if (ok) score++;
+    log.push({ item: it, given: value, ok: ok });
+    Array.prototype.forEach.call($("opts").children, function (b) {
+      b.disabled = true;
+      var v = b.getAttribute("data-value");
+      if (v === it.a[0]) b.classList.add("correct");
+      else if (v === value) b.classList.add("wrong");
+    });
+    renderGap(it.s, { cls: ok ? "ok" : "no", text: it.a[0] });
+    if (ok) feedback("ok", "Correct.", it.e);
+    else feedback("no", "Not quite. The answer is " + it.a[0] + ".", it.e);
+    afterAnswer();
+  }
+
+  function checkWrite() {
+    if (answered) return;
+    var val = $("sentence").value;
+    if (!val.trim()) return;
+    var it = round[idx];
+    var words = wordList(val).length;
+    var formOk = hasPhrasal(val, it.p);
+    var ok = formOk && words >= 6;
+    if (ok) score++;
+    log.push({ item: it, given: val.trim(), ok: ok });
+    $("sentence").readOnly = true;
+    var detail = "Example: " + it.x + " Now say your sentence aloud. The page checks the form, not the grammar, so show it to your teacher.";
+    if (ok) feedback("ok", "Form OK: take + " + it.p + " found.", detail);
+    else if (!formOk) feedback("no", "I could not find take + " + it.p + " in your sentence.", detail);
+    else feedback("no", "Make the sentence a little longer (at least six words).", detail);
+    afterAnswer();
+  }
+
+  function check() {
+    if (mode === "type") checkType();
+    else if (mode === "write") checkWrite();
+  }
+
+  function next() {
+    if (!answered) return;
+    idx++;
+    if (idx >= round.length) finish();
+    else showQuestion();
+  }
+
+  function finish() {
+    $("card").hidden = true;
+    $("summary").hidden = false;
+    $("barfill").style.width = "100%";
+    var n = round.length;
+    $("sumscore").textContent = score;
+    $("sumof").textContent = "/ " + n + (mode === "write" ? " with the right form" : " correct");
+    var note = $("recordnote");
+    note.className = "note";
+    if (mode !== "write" && !isRetry && n === MODES[mode].n) {
+      var raw = store.get(bestKey(mode));
+      var prev = raw === null ? null : parseInt(raw, 10);
+      if (prev === null || isNaN(prev)) {
+        note.textContent = "First score saved on this device.";
+        store.set(bestKey(mode), String(score));
+      } else if (score > prev) {
+        note.textContent = "New record! The previous best was " + prev + " / " + n + ".";
+        note.className = "note win";
+        store.set(bestKey(mode), String(score));
+      } else {
+        note.textContent = "Your best is " + prev + " / " + n + ". Try to beat it.";
+      }
+    } else {
+      note.textContent = mode === "write" ? "This mode has no record. Read your sentences aloud." : "Retry rounds do not count towards your record.";
+    }
+    showBest();
+    var list = $("review");
+    list.innerHTML = "";
+    log.forEach(function (l) {
+      var li = document.createElement("li");
+      var chip = document.createElement("span");
+      chip.className = "chip " + (l.ok ? "ok" : "no");
+      chip.textContent = l.ok ? (mode === "write" ? "Form OK" : "Correct") : (mode === "write" ? "Check form" : "Not quite");
+      li.appendChild(chip);
+      var line = document.createElement("p");
+      line.className = "rline";
+      if (mode === "write") {
+        line.textContent = l.given;
+        var sub = document.createElement("p");
+        sub.className = "rsub";
+        sub.textContent = "take " + l.item.p + ": " + l.item.m;
+        li.appendChild(line);
+        li.appendChild(sub);
+      } else {
+        var parts = l.item.s.split("___");
+        line.appendChild(document.createTextNode(parts[0]));
+        var mk = document.createElement("mark");
+        mk.textContent = l.item.a[0];
+        line.appendChild(mk);
+        line.appendChild(document.createTextNode(parts[1] || ""));
+        li.appendChild(line);
+        if (!l.ok) {
+          var sub2 = document.createElement("p");
+          sub2.className = "rsub";
+          sub2.textContent = "You answered: " + l.given + ". " + l.item.e;
+          li.appendChild(sub2);
+        }
+      }
+      list.appendChild(li);
+    });
+    var missed = log.filter(function (l) { return !l.ok; });
+    $("btn-retry").hidden = missed.length === 0;
+  }
+
+  $("m-type").addEventListener("click", function () { setMode("type"); });
+  $("m-choose").addEventListener("click", function () { setMode("choose"); });
+  $("m-write").addEventListener("click", function () { setMode("write"); });
+  $("btn-check").addEventListener("click", check);
+  $("btn-next").addEventListener("click", next);
+  $("btn-again").addEventListener("click", function () { startRound(buildRound(mode), false); });
+  $("btn-retry").addEventListener("click", function () {
+    var missed = log.filter(function (l) { return !l.ok; }).map(function (l) { return l.item; });
+    startRound(shuffle(missed), true);
+  });
+  $("answer").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); checkType(); }
+  });
+  $("sentence").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); checkWrite(); }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (mode !== "choose" || answered || $("card").hidden) return;
+    var n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 4) {
+      var b = $("opts").children[n - 1];
+      if (b) b.click();
+    }
+  });
+
+  setMode("type");
+})();
+</script>
+
+</body></html>
